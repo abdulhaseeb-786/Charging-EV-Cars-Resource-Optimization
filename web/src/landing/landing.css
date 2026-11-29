@@ -1,0 +1,106 @@
+/* Overview page: an editorial masthead on paper, then one car on one road. */
+.landing { position: relative; overflow: clip; background-image: radial-gradient(38vw 520px at 8% 22%, rgba(150, 132, 100, .10), transparent 70%), radial-gradient(44vw 700px at 96% 48%, rgba(150, 132, 100, .11), transparent 70%), radial-gradient(40vw 600px at 20% 76%, rgba(255, 255, 255, .34), transparent 70%); }
+
+/* ---------- masthead ---------- */
+.journey { position: relative; min-height: 100vh; }
+/* the road and car live here, behind every card */
+.stage-track { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+.stage { position: sticky; top: 0; display: block; width: 100%; height: 100vh; }
+.masthead { position: relative; height: 100vh; min-height: 700px; background: radial-gradient(70% 60% at 50% 46%, rgba(255, 255, 255, .62), transparent 72%); }
+.masthead .wordmark { position: absolute; left: 0; right: 0; top: clamp(92px, 13vh, 128px); }
+.corner { position: absolute; bottom: 34px; z-index: 3; }
+.corner-left { left: clamp(20px, 3.4vw, 56px); max-width: 250px; }
+.corner-left strong { display: block; font: 800 clamp(48px, 5.4vw, 76px)/1 var(--wide); font-stretch: 112%; letter-spacing: -0.03em; }
+.corner-left p { margin-top: 8px; font: 400 12px/1.65 var(--mono); color: var(--print-2); }
+.corner-right { right: clamp(20px, 3.4vw, 56px); text-align: right; display: grid; gap: 4px; font: 400 12px/1.6 var(--mono); }
+.corner-right b { font-weight: 400; }
+.corner-right span { color: var(--print-2); }
+
+/* ---------- checkpoints: each card pins to the screen while it is read ---------- */
+.stops { list-style: none; margin: 0; padding: 0; }
+.stop { height: 185vh; }
+.stop-pin { position: sticky; z-index: 3; top: 0; height: 100vh; display: flex; align-items: center; padding: 0 max(20px, 6vw); pointer-events: none; }
+.stop-right .stop-pin { justify-content: flex-end; }
+.stop-card { position: relative; z-index: 3; pointer-events: auto; width: min(660px, 56vw); background: #faf8f2; border: 1px solid rgba(18, 19, 22, .1); border-radius: 30px; padding: 44px 46px; box-shadow: inset 0 1px 0 #fff, 0 40px 80px -34px rgba(40, 32, 18, .48); transition: border-color .4s; }
+.stop-card.is-reached { border-color: rgba(11, 84, 214, .35); }
+.stop-card h2 { font: 800 clamp(30px, 3.7vw, 54px)/1.04 var(--wide); font-stretch: 114%; letter-spacing: -0.03em; text-wrap: balance; }
+.stop-text { margin: 16px 0 28px; color: #2c2d2a; font-size: clamp(17px, 1.45vw, 21px); line-height: 1.5; }
+.park-run { height: 100vh; }
+.stop-link { margin-top: 20px; }
+.stop-link a { font-weight: 600; color: var(--blue); text-underline-offset: 4px; }
+.fine { margin-top: 14px; font: 400 11px/1.7 var(--mono); color: var(--print-2); }
+
+.crowd-chargers { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
+.crowd-chargers i { height: 54px; border-radius: 10px; background: var(--blue); box-shadow: 0 10px 20px -10px var(--blue); }
+.crowd-drivers { display: grid; grid-template-columns: repeat(10, 1fr); gap: 10px; margin-top: 18px; justify-items: center; }
+.crowd-drivers i { width: 100%; max-width: 20px; aspect-ratio: 1; border-radius: 50%; background: var(--print); }
+.legend-line { display: flex; align-items: center; gap: 7px; margin-top: 16px; font: 400 11px var(--mono); color: var(--print-2); }
+.key-charger { width: 9px; height: 14px; border-radius: 3px; background: var(--blue); }
+.key-driver { width: 11px; height: 11px; border-radius: 50%; background: var(--print); margin-left: 12px; }
+
+.rule-strips { list-style: none; margin: 0; padding: 0; }
+.rule-strips li:not(.strip-key) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: center; padding: 11px 0; border-top: 1px solid rgba(18, 19, 22, .1); }
+.rule-strips b, .rule-strips small { display: block; }
+.rule-strips small { color: var(--print-2); font-size: 12px; }
+.strip { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 4px; }
+.strip i { height: 22px; }
+.strip i, .strip-key i { display: block; border-radius: 6px; border: 1px solid transparent; }
+i.charge { background: #059669; }
+i.hold { background: #6366f1; box-shadow: 0 0 12px -2px #6366f1; }
+i.maybe { background: rgba(99, 102, 241, .14); border: 1px dashed #6366f1; }
+i.free { background: rgba(18, 19, 22, .07); }
+.strip-key { display: flex; flex-wrap: wrap; gap: 14px; padding-top: 10px; font: 400 11px var(--mono); color: var(--print-2); }
+.strip-key span { display: flex; align-items: center; gap: 6px; }
+.strip-key i { width: 14px; height: 10px; border-radius: 3px; }
+
+.models { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 10px; }
+.models li { padding: 11px 18px; border-radius: 99px; border: 1.5px solid var(--print); font-weight: 600; font-size: 14px; }
+.models li:nth-child(odd) { background: var(--print); color: #fbf9f4; }
+
+.mini .lot-wrap { padding-bottom: 0; overflow: hidden; }
+.mini .notice { min-height: 220px; }
+.mini-bar { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; font: 400 12px var(--mono); color: var(--print-2); }
+.mini-bar button { border: 1px solid rgba(18, 19, 22, .25); background: transparent; border-radius: 99px; padding: 4px 14px; font: 500 12px var(--body); }
+.scope { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 16px 0 0; }
+.scope div { display: flex; flex-direction: column-reverse; border-top: 2px solid var(--print); padding-top: 8px; }
+.scope dd { margin: 0; font: 800 26px/1.1 var(--wide); font-stretch: 112%; }
+.scope dt { font-size: 11px; color: var(--print-2); }
+
+.outcomes { margin: 0; }
+.outcomes div { display: flex; flex-direction: row-reverse; justify-content: flex-end; align-items: baseline; flex-wrap: wrap-reverse; column-gap: 14px; padding: 12px 0; border-top: 1px solid rgba(18, 19, 22, .14); }
+.outcomes dd { margin: 0; font: 800 clamp(38px, 4.4vw, 62px)/1 var(--wide); font-stretch: 115%; letter-spacing: -0.035em; color: var(--blue); font-variant-numeric: tabular-nums; min-width: 4ch; }
+.outcomes dt { font-weight: 600; flex: 1 1 130px; }
+
+/* ---------- team and footer ---------- */
+.team { position: relative; padding: 60px clamp(20px, 3.4vw, 56px) 130px; scroll-margin-top: 20px; }
+.team h2 { font: 400 13px var(--mono); letter-spacing: 0; color: var(--print-2); margin-bottom: 26px; text-align: center; }
+.team ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 40px; }
+.team li { border-top: 2px solid var(--print); padding: 26px 0 38px; font: 800 clamp(26px, 3.7vw, 56px)/1.08 var(--wide); font-stretch: 116%; letter-spacing: -0.03em; text-wrap: balance; }
+
+/* ---------- short laptop screens: tighten the cards so each one fits whole ---------- */
+@media (min-width: 900px) and (max-height: 760px) {
+  .stop-card { padding: 26px 34px; }
+  .stop-card h2 { font-size: clamp(28px, 2.8vw, 38px); }
+  .stop-text { margin: 8px 0 16px; font-size: 16px; }
+  .stop-link { margin-top: 12px; }
+  .mini { max-width: 440px; margin: 0 auto; }
+  .scope { margin-top: 8px; }
+  .scope div { padding-top: 4px; }
+  .scope dd { font-size: 21px; }
+}
+
+/* ---------- narrow screens: cards sit low, the car drives past above them ---------- */
+@media (max-width: 899px) {
+  .masthead { min-height: 640px; }
+  .masthead .wordmark { top: 150px; }
+  .corner-right { display: none; }
+  .corner-left { bottom: 22px; max-width: 260px; }
+  .stop-pin { align-items: flex-end; padding: 0 12px 14px; }
+  .stop-card { width: 100%; padding: 24px 20px; border-radius: 24px; }
+  .stop-text { margin: 10px 0 18px; }
+  .crowd-chargers i { height: 40px; }
+  .rule-strips li:not(.strip-key) { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .models li { padding: 8px 12px; font-size: 12px; }
+  .scope { grid-template-columns: repeat(2, 1fr); }
+  .team ul { grid-template-columns: minmax(0, 1fr); }
+}

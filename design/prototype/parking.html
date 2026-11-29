@@ -1,0 +1,325 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Current — parking lot simulation (motion prototype)</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{--bg:#F4F6F5;--surface:#fff;--floor:#E8EEEC;--aisle:#D9E1DE;--line:#DCE4E1;--ink:#14211F;--ink2:#465653;--ink3:#5F6F6B;--teal:#0F8F83;--ember:#D9532F;--violet:#6A55E0;--vtint:#ECE9FD}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 "IBM Plex Sans","Segoe UI",sans-serif;padding:24px 40px}
+  h1,h2,.num{font-family:"Bricolage Grotesque","Segoe UI",sans-serif;margin:0}
+  button{font:inherit;cursor:pointer;color:inherit}
+  button:focus-visible,input:focus-visible,.car:focus-visible{outline:2px solid var(--teal);outline-offset:3px}
+  .page{max-width:1360px;margin:0 auto;display:grid;gap:20px}
+  header{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+  h1{font-size:28px}
+  .seg{display:flex;gap:4px;padding:4px;border-radius:99px;background:var(--surface);border:1px solid var(--line)}
+  .seg button{border:0;background:none;border-radius:99px;padding:7px 15px;font-size:13px}
+  .seg button[aria-pressed=true]{background:var(--ink);color:#fff}
+  .panel{background:var(--surface);border:1px solid var(--line);border-radius:20px}
+  .controls{display:flex;align-items:center;gap:22px;padding:14px 20px}
+  #play{border:0;background:var(--ink);color:#fff;border-radius:99px;padding:12px 0;width:170px;font-weight:600}
+  #clock{font-size:36px;width:104px;font-variant-numeric:tabular-nums}
+  #scrub{flex:1;accent-color:var(--ink)}
+  .main{display:grid;grid-template-columns:minmax(0,1fr) 296px;gap:24px;align-items:start}
+  #fit{position:relative;overflow:hidden;border-radius:28px}
+  #lot{position:absolute;width:1040px;height:640px;background:var(--floor);transform-origin:0 0}
+  #lot>*{position:absolute}
+  .aisle{left:0;top:256px;width:1040px;height:146px;background:var(--aisle)}
+  .dash{top:327px;left:0;width:1040px;height:3px;background:repeating-linear-gradient(90deg,#fff 0 22px,transparent 22px 44px)}
+  .stall{top:40px;width:120px;height:206px;border-radius:14px;background:var(--surface);border:1.5px solid #C4D0CC;transition:background .4s,border-color .4s}
+  .stall.hold{background:var(--vtint);border:2px solid var(--violet);animation:breathe 1.6s ease-in-out infinite}
+  @keyframes breathe{50%{box-shadow:0 0 0 7px rgba(106,85,224,.16)}}
+  .stall b{display:block;text-align:center;margin-top:7px;font-size:13px}
+  .stall .bar{position:absolute;left:14px;top:164px;width:90px;height:6px;border-radius:3px;background:#E2E9E6;overflow:hidden}
+  .stall .bar i{display:block;height:100%;width:0;background:var(--c);transition:width .8s linear}
+  .stall .who,.stall .st{position:absolute;left:0;right:0;text-align:center;white-space:nowrap}
+  .stall .who{top:172px;font-weight:600;font-size:12px}
+  .stall .st{top:188px;font-size:10px;color:var(--ink3)}
+  .stall.hold .st{color:var(--violet);font-weight:600}
+  .charger{top:12px;width:48px;height:22px;border-radius:7px;background:var(--c,#9FB4AE);transition:background .4s;color:#fff;font-size:13px;text-align:center;line-height:22px}
+  .bayline{top:428px;width:2px;height:150px;background:#fff}
+  .car{left:0;top:0;width:58px;height:120px;border:0;padding:0;background:center/contain no-repeat;will-change:transform;z-index:3}
+  .car.sel{filter:drop-shadow(0 0 6px var(--violet))}
+  .tag{left:0;top:0;z-index:4;pointer-events:none;display:flex;gap:5px;align-items:center;background:#fff;border:1.5px solid var(--c);border-radius:99px;padding:1px 8px;font-size:11px;font-weight:600;white-space:nowrap}
+  .tag::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--c)}
+  .lbl{font-size:12px;font-weight:600;color:var(--ink2)}
+  aside{padding:20px;display:flex;flex-direction:column;gap:12px;overflow:hidden}
+  h2{font-size:22px}
+  #picked{background:var(--bg);border-radius:14px;padding:12px 14px;min-height:96px;color:var(--ink2);font-size:13px}
+  #picked b{color:var(--ink);display:block;font-size:15px}
+  #feed{list-style:none;margin:0;padding:0;overflow:auto;display:grid;gap:8px;align-content:start;flex:1;min-height:0}
+  #feed li{border-left:4px solid var(--c);background:var(--bg);border-radius:4px 12px 12px 4px;padding:9px 12px;animation:in .4s ease both}
+  #feed small{color:var(--ink3)} #feed b{display:block} #feed span{font-size:12px;color:var(--ink2)}
+  @keyframes in{from{opacity:0;transform:translateY(-8px)}}
+  .stats{display:flex;gap:36px;padding:14px 22px;color:var(--ink2);flex-wrap:wrap}
+  .stats .num{font-size:24px;color:var(--ink);margin-right:8px}
+  @media(max-width:1000px){.main{grid-template-columns:1fr}.controls{flex-wrap:wrap}}
+  @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="page">
+  <header>
+    <div><h1>Riverside Charging Hub</h1><div style="color:var(--ink2)">Day 5, medium demand</div></div>
+    <div class="seg" id="policy"><button data-p="P0" aria-pressed="false">No idle fee</button><button data-p="P1" aria-pressed="true">Idle fee</button></div>
+  </header>
+  <div class="panel controls">
+    <button id="play">Start simulation</button>
+    <div class="num" id="clock">08:00</div>
+    <input id="scrub" type="range" min="0" max="16" value="0" aria-label="Time of day">
+    <div class="seg" id="speed"><button data-s="1" aria-pressed="true">1x</button><button data-s="2" aria-pressed="false">2x</button><button data-s="4" aria-pressed="false">4x</button></div>
+  </div>
+  <div class="main">
+    <div id="fit"><div id="lot"></div></div>
+    <aside class="panel" id="side">
+      <h2>Decisions</h2>
+      <div id="picked">Select a car to see its driver and decision rule.</div>
+      <ol id="feed" aria-live="polite"></ol>
+    </aside>
+  </div>
+  <div class="panel stats">
+    <div><span class="num" id="sWait">0</span>waiting</div>
+    <div><span class="num" id="sHold">0</span>holding a stall</div>
+    <div><span class="num" id="sServed">0</span>left fully charged</div>
+    <div><span class="num" id="sLost">0</span>left without a full charge</div>
+  </div>
+</div>
+<script src="data.js"></script>
+<script>
+(() => {
+  const $ = s => document.querySelector(s);
+  const lot = $("#lot");
+  const RULE = {release:"Release rule: leaves as soon as charging ends.", hold:"Always-hold rule: takes the longest hold allowed.",
+    reciprocal:"Reciprocal rule: releases after a good last visit, otherwise holds 1 slot.", fee_aware:"Fee-aware rule: holds only if staying is worth more than the fee."};
+  const NO_TIME = "Finished at its departure time, so there was no time to hold.";
+  const COL = {urgent:"#D9532F", flexible:"#0F8F83"};
+  const SKIN = ["silver","white","graphite"];
+  const STEP_MS = 3400, MOVE_MS = 1700;
+  const SPOTS = 12;
+  const stallX = i => 195 + i*130, spotX = k => 102 + k*76;
+  const hhmm = s => { const m = 480 + s*30; return String(m/60|0).padStart(2,"0")+":"+String(m%60).padStart(2,"0"); };
+  const el = (cls, css, html="", tag="div") => { const e=document.createElement(tag); e.className=cls; Object.assign(e.style,css); e.innerHTML=html; lot.appendChild(e); return e; };
+
+  /* ---------- static lot ---------- */
+  el("aisle",{}); el("dash",{});
+  const stalls = [...Array(6)].map((_,i) => ({
+    charger: el("charger",{left:stallX(i)-24+"px"},'<svg width="14" height="14" viewBox="0 0 24 24" fill="#fff" style="vertical-align:-2px" aria-hidden="true"><path d="M13 2 3 14h7l-1 8 10-12h-7z"/></svg>'),
+    box: el("stall",{left:stallX(i)-60+"px"},`<b>C0${i+1}</b><div class="bar"><i></i></div><div class="who"></div><div class="st">Free</div>`)
+  }));
+  for(let k=0;k<=SPOTS;k++) el("bayline",{left:63+k*76+"px"});
+  el("lbl",{left:"64px",top:"612px",width:"914px",textAlign:"center"},"Waiting area");
+  el("lbl",{left:"12px",top:"388px"},"Entrance →");
+  el("lbl",{left:"984px",top:"264px"},"Exit →");
+
+  /* ---------- paths: cubic segments; rev = the car is reversing ---------- */
+  const seg = (a,b,c,d,rev=false) => ({p:[a,b,c,d],rev});
+  const line = (a,d,rev=false) => seg(a,[a[0]+(d[0]-a[0])/3,a[1]+(d[1]-a[1])/3],[a[0]+(d[0]-a[0])*2/3,a[1]+(d[1]-a[1])*2/3],d,rev);
+  const STALL_Y = 140, SPOT_Y = 505, IN_Y = 365, OUT_Y = 290, GATE_IN = -90, GATE_OUT = 1130, OVER_X = 1240;
+  const place = p => p.kind==="stall" ? [stallX(p.i),STALL_Y] : [spotX(p.i),SPOT_Y];
+  function route(from, to){
+    const out = from.kind==="gate", gone = to.kind==="gone";
+    if(out && to.kind==="stall"){ const x=stallX(to.i); return [line([GATE_IN,IN_Y],[x-90,IN_Y]), seg([x-90,IN_Y],[x,IN_Y],[x,OUT_Y],[x,STALL_Y])]; }
+    if(out && to.kind==="spot"){ const x=spotX(to.i); return [line([GATE_IN,IN_Y],[x+72,IN_Y]), seg([x+72,IN_Y],[x,IN_Y],[x,425],[x,SPOT_Y],true)]; }
+    if(out && to.kind==="over"){ return [line([GATE_IN,IN_Y],[OVER_X,IN_Y])]; }
+    if(from.kind==="over" && to.kind==="stall"){ return route({kind:"gate"},to); }
+    if(from.kind==="over" && to.kind==="spot"){ return route({kind:"gate"},to); }
+    if(from.kind==="spot" && to.kind==="stall"){
+      const a=spotX(from.i), b=stallX(to.i);
+      if(Math.abs(b-a)<170) return [seg([a,SPOT_Y],[a,330],[b,340],[b,STALL_Y])];
+      const d=Math.sign(b-a);
+      return [seg([a,SPOT_Y],[a,410],[a+d*20,IN_Y],[a+d*80,IN_Y]), line([a+d*80,IN_Y],[b-d*80,IN_Y]), seg([b-d*80,IN_Y],[b,IN_Y],[b,300],[b,STALL_Y])];
+    }
+    if(from.kind==="stall" && gone){ const x=stallX(from.i); return [seg([x,STALL_Y],[x,240],[x-10,OUT_Y],[x-75,OUT_Y],true), line([x-75,OUT_Y],[GATE_OUT,OUT_Y])]; }
+    if(from.kind==="spot" && gone){ const a=spotX(from.i); return [seg([a,SPOT_Y],[a,370],[a+20,OUT_Y],[a+100,OUT_Y]), line([a+100,OUT_Y],[GATE_OUT,OUT_Y])]; }
+    return [];
+  }
+  function sample(segs){
+    const pts=[]; let len=0, prev=null;
+    for(const s of segs) for(let j=0;j<=30;j++){
+      const t=j/30, u=1-t, [a,b,c,d]=s.p;
+      const at=k=>u*u*u*a[k]+3*u*u*t*b[k]+3*u*t*t*c[k]+t*t*t*d[k];
+      const tan=k=>3*u*u*(b[k]-a[k])+6*u*t*(c[k]-b[k])+3*t*t*(d[k]-c[k]);
+      const x=at(0), y=at(1);
+      let tx=tan(0), ty=tan(1);
+      if(Math.hypot(tx,ty)<1e-6){ tx=d[0]-a[0]; ty=d[1]-a[1]; }
+      if(s.rev){ tx=-tx; ty=-ty; }
+      if(prev) len+=Math.hypot(x-prev[0],y-prev[1]);
+      prev=[x,y];
+      pts.push({x,y,r:Math.atan2(tx,-ty)*180/Math.PI,len});
+    }
+    return pts;
+  }
+  function along(pts, f){
+    const want=f*pts[pts.length-1].len;
+    let i=1; while(i<pts.length-1 && pts[i].len<want) i++;
+    const a=pts[i-1], b=pts[i], k=(want-a.len)/((b.len-a.len)||1);
+    const dr=((b.r-a.r+540)%360)-180;
+    return {x:a.x+(b.x-a.x)*k, y:a.y+(b.y-a.y)*k, r:a.r+dr*k};
+  }
+
+  /* ---------- where is every car at each slot ---------- */
+  function timeline(rows){
+    const spotOf = {}, frames = [];
+    for(let s=0;s<=16;s++){
+      const places = {};
+      const waiting = rows.filter(r => r.arrive<=s && s<r.depart && (r.start===null || r.start>s)).sort((a,b)=>a.arrive-b.arrive||a.id.localeCompare(b.id));
+      const keep = new Set(waiting.map(r=>r.id));
+      Object.keys(spotOf).forEach(id => { if(!keep.has(id)) delete spotOf[id]; });
+      for(const r of waiting){
+        if(spotOf[r.id]===undefined){ const used=new Set(Object.values(spotOf)); const k=[...Array(SPOTS).keys()].find(k=>!used.has(k)); if(k!==undefined) spotOf[r.id]=k; }
+        places[r.id] = spotOf[r.id]===undefined ? {kind:"over",i:0} : {kind:"spot",i:spotOf[r.id]};
+      }
+      for(const r of rows) if(r.start!==null && r.start<=s && s<r.release) places[r.id]={kind:"stall",i:r.stall};
+      frames.push(places);
+    }
+    return frames;
+  }
+  function eventsAt(rows, s){
+    const out=[];
+    for(const r of rows){
+      const held = r.action.startsWith("hold");
+      if(r.start!==null && r.finish===s && held) out.push(["#6A55E0",`${r.id} holds C0${r.stall+1}`,`${RULE[r.rule]} Stays ${r.idle*30} min${r.fee?`, fee ${r.fee} pts`:""}.`]);
+      if(r.release===s && r.start!==null){
+        if(r.action==="release") out.push(["#0F8F83",`${r.id} releases C0${r.stall+1}`,r.finish===r.depart?NO_TIME:RULE[r.rule]]);
+        else if(r.action==="incomplete") out.push(["#D9532F",`${r.id} leaves C0${r.stall+1}`,"Departure time reached before a full charge."]);
+        else out.push(["#6A55E0",`${r.id} frees C0${r.stall+1}`,"The hold is over."]);
+      }
+      if(r.start===null && r.depart===s) out.push(["#D9532F",`${r.id} gives up`,"Departure time reached while still waiting."]);
+    }
+    return out;
+  }
+
+  /* ---------- state ---------- */
+  let policy="P1", slot=0, speed=1, timer=null, frames, rows, picked=null;
+  const cars = new Map(); // id -> {node, tag, place, anim, pose}
+  function makeCar(r){
+    const node = el("car",{backgroundImage:`url(../images/ev-${SKIN[parseInt(r.id.slice(1),10)%3]}.png)`},"","button");
+    node.setAttribute("aria-label",`${r.id}, ${r.type} driver`);
+    node.onclick = () => { picked=r.id; describe(); };
+    const tag = el("tag",{},r.id); tag.style.setProperty("--c",COL[r.type]);
+    return {node,tag,place:{kind:"gate"},anim:null,pose:null};
+  }
+  function setPose(c, p){
+    c.pose=p;
+    c.node.style.transform=`translate(${p.x-29}px,${p.y-60}px) rotate(${p.r}deg)`;
+    const parked = c.place.kind==="stall" && !c.anim;
+    c.tag.style.transform=`translate(${p.x}px,${p.y+(c.place.kind==="spot"&&!c.anim?66:-9)}px) translateX(-50%)`;
+    c.tag.style.display = parked ? "none" : "flex";
+  }
+  const parkedPose = p => p.kind==="over" ? {x:OVER_X,y:IN_Y,r:90} : (([x,y])=>({x,y,r:0}))(place(p));
+  const same = (a,b) => a.kind===b.kind && a.i===b.i;
+
+  function show(s, animate){
+    slot=s;
+    const target = frames[s], now = performance.now();
+    let leaveN=0, enterN=0;
+    /* the leaver nearest the exit pulls out first, so cars queue in the exit lane instead of overlapping */
+    const exitOrder = r => cars.get(r.id)?.place.i ?? -1;
+    for(const r of [...rows].sort((a,b)=>exitOrder(b)-exitOrder(a))){
+      const to = target[r.id];
+      let c = cars.get(r.id);
+      if(!to && !c) continue;
+      if(!animate){
+        if(!to){ c.node.remove(); c.tag.remove(); cars.delete(r.id); continue; }
+        if(!c){ c=makeCar(r); cars.set(r.id,c); }
+        c.place=to; c.anim=null; setPose(c,parkedPose(to)); continue;
+      }
+      if(!c){ c=makeCar(r); cars.set(r.id,c); setPose(c,{x:GATE_IN,y:IN_Y,r:90}); }
+      const dest = to || {kind:"gone"};
+      if(same(c.place,dest)) continue;
+      const pts = sample(route(c.place,dest));
+      /* cars leaving go first so stalls are empty before the next car pulls in */
+      const delay = (dest.kind==="gone" ? Math.min(leaveN++*620,1500) : 800+Math.min(enterN++*180,720))/speed;
+      c.place=dest;
+      if(pts.length>1) c.anim={pts,t0:now+delay,dur:MOVE_MS/speed};
+    }
+    paint(s);
+  }
+
+  function paint(s){
+    $("#clock").textContent=hhmm(s); $("#scrub").value=s;
+    const target=frames[s]; let holding=0;
+    stalls.forEach((st,i)=>{
+      const r = rows.find(r=>target[r.id]?.kind==="stall" && target[r.id].i===i);
+      const hold = !!r && r.finish!==null && s>=r.finish;
+      if(hold) holding++;
+      st.box.classList.toggle("hold",hold);
+      const col = !r ? "#9FB4AE" : hold ? "#6A55E0" : COL[r.type];
+      st.box.style.setProperty("--c",col); st.charger.style.setProperty("--c",col);
+      const got = r ? Math.min(r.need,(s-r.start)*3) : 0;
+      st.box.querySelector(".bar i").style.width = r ? got/r.need*100+"%" : "0";
+      st.box.querySelector(".who").textContent = r ? r.id : "";
+      st.box.querySelector(".st").textContent = !r ? "Free" : hold ? `Holding until ${hhmm(r.release)}` : `${got} of ${r.need} kWh`;
+    });
+    $("#sWait").textContent = Object.values(target).filter(p=>p.kind!=="stall").length;
+    $("#sHold").textContent = holding;
+    $("#sServed").textContent = rows.filter(r=>r.start!==null&&r.release<=s&&r.action!=="incomplete").length;
+    $("#sLost").textContent = rows.filter(r=>(r.start===null&&r.depart<=s)||(r.action==="incomplete"&&r.release<=s)).length;
+    const items=[]; for(let k=s;k>=0;k--) for(const e of eventsAt(rows,k)) items.push([k,...e]);
+    $("#feed").innerHTML = items.slice(0,30).map(([k,c,t,w])=>`<li style="--c:${c}"><small>${hhmm(k)}</small><b>${t}</b><span>${w}</span></li>`).join("") || "<li style='--c:#9FB4AE'><span>No decisions yet.</span></li>";
+    describe();
+  }
+  function describe(){
+    cars.forEach((c,id)=>c.node.classList.toggle("sel",id===picked));
+    const r = rows.find(r=>r.id===picked);
+    if(!r) return;
+    const known = r.start!==null && r.finish!==null && slot>=r.finish;
+    const decision = !known ? "No stall decision yet." : r.action==="release" ? "Released the stall at once." : `Held the stall for ${r.idle*30} min.`;
+    $("#picked").innerHTML = `<b>${r.id}, ${r.type} driver</b>${RULE[r.rule]}<br>${decision}${known && r.finish===r.depart ? " "+NO_TIME : ""}`;
+  }
+
+  function tick(now){
+    cars.forEach((c,id)=>{
+      if(!c.anim) return;
+      const f=Math.max(0,Math.min(1,(now-c.anim.t0)/c.anim.dur));
+      const e=f<.5?2*f*f:1-Math.pow(-2*f+2,2)/2;
+      if(f<1){ setPose(c,along(c.anim.pts,e)); return; }
+      c.anim=null;
+      if(c.place.kind==="gone"){ c.node.remove(); c.tag.remove(); cars.delete(id); }
+      else setPose(c,parkedPose(c.place));
+    });
+    requestAnimationFrame(tick);
+  }
+
+  function stop(){ clearInterval(timer); timer=null; $("#play").textContent = slot>=16 ? "Replay day" : slot ? "Resume" : "Start simulation"; }
+  function start(){
+    if(slot>=16){ show(0,false); }
+    $("#play").textContent="Pause";
+    const step=()=>{ show(slot+1,true); if(slot>=16) stop(); };
+    step(); if(slot<16) timer=setInterval(step,STEP_MS/speed);
+  }
+  function load(p, s){
+    policy=p; rows=window.SIM[p]; frames=timeline(rows);
+    cars.forEach(c=>{c.node.remove(); c.tag.remove();}); cars.clear();
+    picked=null; $("#picked").textContent="Select a car to see its driver and decision rule.";
+    show(s,false);
+  }
+  const press=(group,btn)=>document.querySelectorAll(group+" button").forEach(b=>b.setAttribute("aria-pressed",b===btn));
+  $("#play").onclick=()=>timer?stop():start();
+  $("#scrub").oninput=e=>{ const s=+e.target.value; if(timer) stop(); show(s, s===slot+1); stop(); };
+  document.querySelectorAll("#speed button").forEach(b=>b.onclick=()=>{ speed=+b.dataset.s; press("#speed",b); if(timer){ clearInterval(timer); timer=null; start(); } });
+  document.querySelectorAll("#policy button").forEach(b=>b.onclick=()=>{ press("#policy",b); stop(); load(b.dataset.p,slot); stop(); });
+
+  function fit(){
+    const w=$("#fit").clientWidth, k=w/1040;
+    lot.style.transform=`scale(${k})`; $("#fit").style.height=640*k+"px"; $("#side").style.height=Math.max(520,640*k)+"px";
+  }
+  addEventListener("resize",fit); fit();
+
+  /* ?at=8 opens at 12:00; &mid=0.5 freezes halfway into the next step (used for screenshots) */
+  const q=new URLSearchParams(location.search);
+  load("P1", Math.min(16,+q.get("at")||0));
+  if(q.has("mid")){
+    show(slot+1,true);
+    const t=performance.now(), f=+q.get("mid")*STEP_MS;
+    cars.forEach(c=>{ if(c.anim) c.anim.t0-=f; });
+    cars.forEach((c,id)=>{ if(!c.anim) return; const p=Math.max(0,Math.min(1,(t-c.anim.t0)/c.anim.dur)); setPose(c,along(c.anim.pts,p)); c.anim=null; if(p>=1&&c.place.kind==="gone"){c.node.remove();c.tag.remove();cars.delete(id);} else if(p>=1) setPose(c,parkedPose(c.place)); });
+  } else requestAnimationFrame(tick);
+  stop();
+})();
+</script>
+</body>
+</html>

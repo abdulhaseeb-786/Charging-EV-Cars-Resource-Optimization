@@ -54,6 +54,16 @@ pytest -v
 python generate_figures.py
 ```
 
+### 7. Explore the Interactive Dashboard
+```powershell
+streamlit run app.py
+```
+
+The dashboard reads the experiment summaries and visit-level logs in `outputs/`.
+If those files are missing, run `python run_experiments.py` first. Use the
+scenario, policy, seed, day, and visit controls to compare outcomes and inspect
+the recorded driver decision for an individual session.
+
 ---
 
 ## 📂 Project Architecture

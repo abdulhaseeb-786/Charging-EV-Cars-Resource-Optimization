@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#0c1413">
+    <meta name="description" content="Watch how drivers decide to release or hold a shared EV charger, and what those choices do to the queue.">
+    <title>Current — Watch the charging decisions</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/styles.css">
+    <script src="/static/app.js" defer></script>
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="brand" href="#top" aria-label="Current home">
+        <svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true">
+          <circle cx="16" cy="16" r="14" fill="none" stroke="currentColor" stroke-width="2"/>
+          <path d="M9 19c3 3 11 3 14-2-2 5-8 7-14 2z" fill="#2aa79c"/>
+        </svg>
+        <span>Current</span>
+      </a>
+      <nav class="topnav" aria-label="Sections">
+        <a href="#decide">Decision</a>
+        <a href="#scenarios">Scenarios</a>
+        <a href="#station">Station</a>
+        <a href="#sessions">Sessions</a>
+      </nav>
+    </header>
+
+    <main id="top">
+      <!-- HERO -->
+      <section class="hero" aria-labelledby="hero-title">
+        <div class="hero-copy">
+          <h1 id="hero-title">Every stall decision,<br>visible as it happens.</h1>
+          <p class="lede">A driver finishes charging. Do they leave, or sit on the stall for idle slots? Each choice pools or drains the queue.</p>
+          <div class="hero-actions">
+            <a class="btn btn-primary" href="#station">Watch the station</a>
+            <a class="btn btn-ghost" href="#decide">Try a decision</a>
+          </div>
+          <dl class="hero-stats" aria-label="Headline numbers, medium demand, no-fee vs idle-fee">
+            <div><dt>Completion</dt><dd data-count="completion" data-decimals="1">—</dd></div>
+            <div><dt>Waits saved</dt><dd data-count="waitSaved" data-decimals="2">—</dd></div>
+            <div><dt>Idle slots cut</dt><dd data-count="idleSaved" data-decimals="0">—</dd></div>
+          </dl>
+        </div>
+        <div class="hero-stage" aria-hidden="true">
+          <canvas id="heroCanvas"></canvas>
+          <div class="hero-clock"><span id="heroTime">08:00</span><small>Medium demand · idle fee</small></div>
+        </div>
+      </section>
+
+      <!-- DECISION LAB -->
+      <section id="decide" class="band" aria-labelledby="decide-title">
+        <div class="section-head">
+          <h2 id="decide-title">Hold or release</h2>
+          <p>A hold earns idle benefit per slot and costs the fee per slot. Move the fee and watch the choice flip.</p>
+        </div>
+        <div class="lab">
+          <div class="lab-controls">
+            <div class="seg" role="radiogroup" aria-label="Driver type">
+              <button type="button" role="radio" aria-checked="true" data-type="flexible" class="is-on">Flexible</button>
+              <button type="button" role="radio" aria-checked="false" data-type="urgent">Urgent</button>
+            </div>
+            <label class="slider">
+              <span>Idle fee <b id="feeOut">2.0</b> pts / slot</span>
+              <input id="feeRange" type="range" min="0" max="3" step="0.5" value="2" aria-describedby="feeOut">
+            </label>
+            <p class="lab-verdict" id="verdict" aria-live="polite"></p>
+          </div>
+          <div class="payoff" id="payoff" role="img" aria-label="Payoff for holding 0, 1 or 2 idle slots"></div>
+        </div>
+      </section>
+
+      <!-- SCENARIOS -->
+      <section id="scenarios" class="band" aria-labelledby="scen-title">
+        <div class="section-head split">
+          <div>
+            <h2 id="scen-title">Three demand levels</h2>
+            <p>The same station under low, medium, and high demand. Pick a policy to see the absolute results.</p>
+          </div>
+          <div class="controls">
+            <div class="seg" role="radiogroup" aria-label="Demand">
+              <button type="button" role="radio" data-scenario="low" aria-checked="false">Low</button>
+              <button type="button" role="radio" data-scenario="medium" aria-checked="true" class="is-on">Medium</button>
+              <button type="button" role="radio" data-scenario="high" aria-checked="false">High</button>
+            </div>
+            <div class="seg" role="radiogroup" aria-label="Policy">
+              <button type="button" role="radio" data-policy="P0" aria-checked="false">No idle fee</button>
+              <button type="button" role="radio" data-policy="P1" aria-checked="true" class="is-on">Idle fee</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="scen-grid">
+          <figure class="gauge-card">
+            <svg id="gauge" viewBox="0 0 200 200" role="img" aria-label="Completion rate gauge">
+              <defs>
+                <clipPath id="gaugeClip"><circle cx="100" cy="100" r="86"/></clipPath>
+              </defs>
+              <circle cx="100" cy="100" r="86" class="gauge-bg"/>
+              <g clip-path="url(#gaugeClip)">
+                <path id="gaugeWave" class="gauge-wave" d=""/>
+              </g>
+              <circle cx="100" cy="100" r="86" class="gauge-ring"/>
+            </svg>
+            <figcaption>
+              <strong id="gaugeValue">—</strong>
+              <span>sessions fully served</span>
+            </figcaption>
+          </figure>
+
+          <div class="kpis" aria-label="Key metrics for the selected scenario and policy">
+            <div class="kpi"><span>Average wait</span><strong id="kWait">—</strong><small>slots (30 min each)</small></div>
+            <div class="kpi"><span>Idle slots</span><strong id="kIdle">—</strong><small>chargers held after charging</small></div>
+            <div class="kpi"><span>Energy delivered</span><strong id="kEnergy">—</strong><small>kWh</small></div>
+            <div class="kpi"><span>Urgent utility</span><strong id="kUrgent">—</strong><small>avg points per session</small></div>
+            <div class="kpi"><span>Flexible utility</span><strong id="kFlex">—</strong><small>avg points per session</small></div>
+            <div class="kpi"><span>Fees collected</span><strong id="kFees">—</strong><small>points</small></div>
+          </div>
+        </div>
+
+        <div class="deltas" aria-labelledby="delta-title">
+          <h3 id="delta-title">Idle fee against no fee, all demand levels</h3>
+          <div id="deltaChart" class="delta-chart"></div>
+        </div>
+      </section>
+
+      <!-- STATION -->
+      <section id="station" class="band" aria-labelledby="station-title">
+        <div class="section-head split">
+          <div>
+            <h2 id="station-title">The station, slot by slot</h2>
+            <p>Each lane is a charger. Fill is energy delivered. Violet means the driver is holding the stall.</p>
+          </div>
+          <div class="transport">
+            <button type="button" class="btn btn-ghost" id="playBtn" aria-pressed="false">Play</button>
+            <label class="day-pick"><span>Day <b id="dayOut">5</b></span>
+              <input id="dayRange" type="range" min="1" max="60" value="5"></label>
+          </div>
+        </div>
+        <div class="slot-scrub">
+          <input id="slotRange" type="range" min="0" max="16" value="8" aria-label="Time slot">
+          <div class="slot-ticks" aria-hidden="true"><span>08:00</span><span>12:00</span><span>16:00</span></div>
+        </div>
+        <div class="station">
+          <div class="lanes" id="lanes" aria-live="off"></div>
+          <aside class="queue-panel">
+            <div class="queue-head"><strong id="queueCount">0</strong><span>waiting</span></div>
+            <ul class="queue" id="queue"></ul>
+            <p class="station-sum" id="stationSum"></p>
+          </aside>
+        </div>
+      </section>
+
+      <!-- SESSIONS -->
+      <section id="sessions" class="band" aria-labelledby="sess-title">
+        <div class="section-head">
+          <h2 id="sess-title">Every session on the day</h2>
+          <p>Each dot is one driver. Height is minutes waited. Color is what the driver did after charging.</p>
+        </div>
+        <div class="strip-wrap">
+          <svg id="strip" role="img" aria-label="Sessions for the selected day, coloured by outcome"></svg>
+          <div class="legend" aria-hidden="true">
+            <span><i class="dot d-release"></i>Released</span>
+            <span><i class="dot d-hold"></i>Held</span>
+            <span><i class="dot d-incomplete"></i>Left incomplete</span>
+            <span><i class="dot d-unserved"></i>Never served</span>
+          </div>
+        </div>
+        <div class="session-detail" id="sessionDetail" aria-live="polite"></div>
+      </section>
+
+      <footer class="foot">
+        <p>Current simulates a single 6-charger site over 60 days with 40 drivers.</p>
+      </footer>
+    </main>
+  </body>
+</html>
