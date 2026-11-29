@@ -39,3 +39,14 @@ Vitest fails to find any tests.
 | `src/pages/` | Overview, Games, Simulation, Scenarios, Sessions |
 | `src/games/` | The worked games: solvers (tested against the notes), trees, matrices, charts |
 | `src/landing/` | The Overview road: layout, canvas drawing, checkpoints, smooth scroll |
+
+## Hosting without a backend (Vercel)
+
+The hosted site reads files from `public/data` instead of calling the API.
+
+    python ../export_web_data.py   # again whenever the saved results change
+    npm run build:static           # writes dist-static/
+    npx vercel@latest --prod       # run from this folder, after `npx vercel@latest login`
+
+Deploy from `web/` so that only the website and its data are uploaded.
+`npm run build` and the local FastAPI setup work as before.

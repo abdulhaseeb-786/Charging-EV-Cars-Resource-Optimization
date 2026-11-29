@@ -1,0 +1,516 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[margin=2.4cm]{geometry}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.17}
+\usepackage{pdfpages}
+\usepackage[hidelinks]{hyperref}
+
+\setlist{itemsep=2pt,topsep=4pt}
+
+% Game-tree styles
+\tikzset{
+  dec/.style={circle,fill=black,inner sep=1.7pt},
+  leaf/.style={font=\footnotesize,below},
+  mv/.style={font=\footnotesize},
+  best/.style={line width=1.7pt},
+  info/.style={dashed,line width=0.9pt},
+  who/.style={font=\footnotesize\bfseries}
+}
+
+% The P1--P2--P1 booking tree, reused for all three memory settings.
+\newcommand{\bookingtree}{%
+  \node[dec] (r) at (6.3,0) {};
+  \node[who,above] at (r) {P1};
+  \node[dec] (L) at (2.7,-1.2) {};
+  \node[dec] (R) at (9.9,-1.2) {};
+  \node[who,left] at (L) {P2};
+  \node[who,right] at (R) {P2};
+  \node[dec] (a) at (0.9,-2.7) {};
+  \node[dec] (b) at (4.5,-2.7) {};
+  \node[dec] (c) at (8.1,-2.7) {};
+  \node[dec] (d) at (11.7,-2.7) {};
+  \draw (r) -- node[mv,above left]{L} (L);
+  \draw (r) -- node[mv,above right]{R} (R);
+  \draw (L) -- node[mv,above left]{L} (a);
+  \draw (L) -- node[mv,above right]{R} (b);
+  \draw (R) -- node[mv,above left]{L} (c);
+  \draw (R) -- node[mv,above right]{R} (d);
+  \foreach \n/\x/\lp/\rp in {a/0.9/{(1,3)}/{(8,4)}, b/4.5/{(6,1)}/{(0,2)},
+                             c/8.1/{(6,5)}/{(2,2)}, d/11.7/{(3,4)}/{(1,1)}} {
+    \coordinate (\n l) at (\x-0.8,-4.1);
+    \coordinate (\n r) at (\x+0.8,-4.1);
+    \draw (\n) -- node[mv,left]{L} (\n l);
+    \draw (\n) -- node[mv,right]{R} (\n r);
+    \node[leaf] at (\n l) {\lp};
+    \node[leaf] at (\n r) {\rp};
+  }
+}
+
+\title{\textbf{Fair Access to Shared EV Chargers}\\[4pt]
+\large Idle penalties, waiting and drivers with different needs\\[2pt]
+\normalsize Game Theory Semester Project}
+\author{Syed Ali Haider Naqvi \and Abdulhaseeb \and Asad Akbar \and Syed Muhammad Alyun}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\noindent We simulate six shared chargers and 40 drivers, and compare first come first served without a fee (P0) with the same queue and a 2-point penalty per idle half-hour (P1), over three demand levels and five seeds. Under P1, average waiting fell in every matched run: by 0.14, 0.24 and 0.16 slots at low, medium and high demand. Average utility after penalties fell at low demand ($-0.99$ points) and rose at medium ($+0.30$) and high demand ($+0.34$). At low demand both driver types lost. At medium demand Urgent drivers gained 0.94 points, while the change for Flexible drivers was close to zero. The net drop in idle time came from the Fee aware rule. When every driver was fixed to Hold, the fee changed no behaviour and only lowered utility. These results describe a small synthetic model, not a real charging site.
+\end{abstract}
+
+%======================================================================
+\section{Problem, question and reading}
+
+A driver who has finished charging may stay connected to avoid moving the car, so another driver has to wait. Charging networks use idle fees to discourage this~\cite{ea}. Drivers differ in how urgently they need to leave and how much they value staying parked, so a rule that helps the average driver may still harm some drivers. Our research question is: \emph{does an idle penalty reduce waiting, and how does it affect drivers with different needs?}
+
+We use Shoham and Leyton-Brown~\cite{slb} for normal-form games (Chapter~3), extensive form and recall (Chapter~5), repeated games (Section~6.1), Bayesian games (Section~6.3) and evolutionary learning (Section~7.7). ACN-Data~\cite{acn} gives background on observed charging sessions. We did not use its records: our data are synthetic, and session records do not directly reveal urgency, true energy need or private utility.
+
+\paragraph{Paper note.}
+Our chosen paper is Xu et al.~\cite{xu}, an evolutionary study of shared charging facilities.
+\begin{itemize}
+  \item \textbf{Problem:} charging facilities for electric delivery vehicles may be insufficient or unevenly distributed. The paper asks when two logistics enterprises will share them, with government involvement.
+  \item \textbf{Players:} a government department and logistics enterprises A and B, assumed to be boundedly rational and able to learn.
+  \item \textbf{Choices:} the government chooses \emph{active promotion}, which includes subsidies, or \emph{negative promotion}, which does not. Each enterprise chooses \emph{share} or \emph{do not share}.
+  \item \textbf{Method and findings:} replicator differential equations describe how the probabilities of the three choices change, and a Jacobian stability analysis gives conditions for five different evolutionarily stable pure outcomes. MATLAB simulations with assigned parameter values illustrate them. Which outcome is stable depends on the payoffs, including subsidies, sharing and risk costs and the extra delivery income. The authors conclude that suitable subsidies encourage sharing, while subsidies that are too large or too small can hinder it.
+  \item \textbf{One difference from our project:} the paper links three decision makers, one of which can subsidise sharing, and analyses stability. Our exercise follows one population of drivers choosing whether to release a charger, using 30 discrete updates, a fixed idle fee and no subsidy, without a stability proof.
+\end{itemize}
+
+%======================================================================
+\section{Assumptions and design}
+
+\subsection{System and timing}
+One site has six identical 6\,kW chargers and 16 half-hour slots from 08:00 to 16:00. A charger gives at most 3\,kWh per slot. Forty drivers form the pool, and each demand level draws 12 (low), 24 (medium) or 36 (high) requests per day for 60 days. A driver queues on arrival and charges until the request is met or the departure time arrives. After a full charge the driver chooses once between Release, Hold~1 and Hold~2; a hold must end by departure and adds no energy. At each boundary the simulator (i) finishes the previous slot's energy and removes departing drivers, (ii) takes new hold decisions and ends expiring holds, and (iii) adds arrivals and assigns free chargers by arrival time and then driver ID. No charging follows boundary 16.
+
+The supplied generator draws 70\% of arrivals from slots 0--4 and the rest from slots 5--8. Requests are 6, 9, 12, 15 or 18\,kWh with equal probability. A departure is the arrival, plus the slots needed to charge, plus a random 0--7 slots, capped at 16.
+
+\subsection{Payoffs, types and driver rules}
+\[
+U = v\cdot\text{kWh} - w\cdot\text{waiting slots} + h\cdot\text{idle slots} - F\cdot\text{idle slots},
+\]
+with $F=0$ under P0 and $F=2$ under P1. Waiting ends when charging starts; for a driver who is never served it runs from arrival to departure. Urgent drivers have $(v,w,h)=(3,3,1)$ and Flexible drivers $(2,1,2)$. All values are teaching points, not prices. A driver's decision uses only that driver's own data, the legal holds and the fee.
+
+\begin{table}[ht]
+\centering
+\begin{tabular}{@{}lp{11cm}@{}}
+\toprule
+Rule & Choice after a full charge\\
+\midrule
+Release & Release immediately.\\
+Hold & Take the largest legal hold, up to two slots.\\
+Reciprocal & Release on the first visit. Later, release if the last visit was fully served with at most two waiting slots; otherwise hold one slot if legal.\\
+Fee aware & Choose the legal number of idle slots $O$ that maximises $(h-F)O$; release on a tie.\\
+\bottomrule
+\end{tabular}
+\caption{The four programmed driver rules. They are behaviour rules, not claimed equilibria.}
+\label{tab:rules}
+\end{table}
+
+Under P0 a Fee aware driver takes the longest legal hold. Under P1, $h-F$ is $-1$ for Urgent and $0$ for Flexible drivers, so both release (the Flexible driver through the tie rule).
+
+\subsection{Check on the mini case}
+The mini case has one charger and drivers A, B and C under P0. Our simulator reproduces every driver's start, finish, release, waiting and utility in the supplied expected file (Table~\ref{tab:mini}).
+
+\begin{table}[ht]
+\centering
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+ & \multicolumn{2}{c}{Everyone releases} & \multicolumn{2}{c}{A holds one slot}\\
+\cmidrule(lr){2-3}\cmidrule(l){4-5}
+Driver & start / release (wait) & utility & start / release (wait) & utility\\
+\midrule
+A & 0 / 2 (0) & 12 & 0 / 3 (0) & 14\\
+B & 2 / 3 (2) & 3 & 3 / 4 (3) & 0\\
+C & 3 / 5 (2) & 10 & 4 / 6 (3) & 9\\
+\midrule
+Total & waiting 4, 15\,kWh & 25 & waiting 6, 15\,kWh & 23\\
+\bottomrule
+\end{tabular}
+\caption{Mini case. A's hold gains A 2 points but costs B 3 and C 1: a net loss of 2.}
+\label{tab:mini}
+\end{table}
+
+\subsection{Experiments, software and checks}
+We generated one input set for each seed 0--4 with an Urgent probability of 0.30. The realised numbers of Urgent drivers among the 40 were 12, 11, 15, 10 and 6; each of the four rules was assigned to ten drivers. Within a seed, requests, types and rules are identical under P0 and P1. Each run starts with empty driver histories. Queues reset daily, while each driver's last visit is kept across days. The \textbf{30 main runs} are 2 policies $\times$ 3 demand levels $\times$ 5 seeds. The \textbf{10 limit-check runs} set every driver to Hold at medium demand. In total these cover 57{,}600 simulated visits (43{,}200 main and 14{,}400 limit check).
+
+The simulator is written in Python and runs without the results screen. It saves one CSV row per visit, with missing start, finish and release times left blank, plus run summaries and matched P1$-$P0 comparisons. A local web screen (React with a FastAPI service) reads the saved results and lets the user choose demand, policy and run (runs 1--5 correspond to seeds 0--4).
+
+All 8 automated tests pass. They include the mini case and calculation checks. A rerun reproduced the saved summary, comparison and visit files, and rerunning the supplied generator reproduced the matching input files for all five seeds. A separate check of all 57{,}600 saved visits found no case with more than six occupied chargers, service outside a driver's stay, energy above the request, energy during a hold, a changed input request, or utility (including unserved waiting cost) that differed from the formula.
+
+%======================================================================
+\section{Choices, information and memory}
+
+In this section C means release and H means hold one slot. The first payoff belongs to P1. The table is a teaching game, separate from the simulator's energy formula. Diagrams are in Appendix~\ref{app:trees}.
+
+\subsection{Normal and extensive form}
+\begin{table}[ht]
+\centering
+\begin{tabular}{@{}c|cc@{}}
+ & P2: C & P2: H\\
+\hline
+P1: C & $(4,4)$ & $(0,\underline{6})$\\
+P1: H & $(\underline{6},0)$ & $(\underline{1},\underline{1})$\\
+\end{tabular}
+\caption{The C/H game. Underlines mark best responses.}
+\label{tab:game}
+\end{table}
+
+\noindent Against C, H pays 6 instead of 4; against H, it pays 1 instead of 0. H strictly dominates C for both players, so the only pure Nash equilibrium is $(H,H)$ with payoffs $(1,1)$. The best joint outcome is $(C,C)$ with a total of 8 rather than 2, but each player gains 2 by switching from it to H alone. Each player ignores the loss that this causes the other.
+
+\paragraph{P1 moves first and P2 observes.} After C, P2 compares 4 (C) with 6 (H) and chooses H. After H, P2 compares 0 with 1 and chooses H. P1 therefore compares 0 after C with 1 after H and chooses H. The complete strategies are: P1 plays H; P2 plays \emph{H after C and H after H}. The path is $(H,H)$ with payoffs $(1,1)$.
+
+\paragraph{P1's move is hidden.} P2's two nodes form one information set, so P2 must make the same choice at both, and each player has the strategies C and H. The normal form is Table~\ref{tab:game}, with equilibrium $(H,H)$. Information is \emph{imperfect} because P2 does not know which node has been reached. Recall is \emph{perfect} because no player loses information or an own action that the player previously knew.
+
+\subsection{Two kinds of forgotten information}
+P1 moves, then P2, then P1 again, each choosing L or R.
+
+\paragraph{Full information.} Every node is separate, and P2 observes P1's first move. At the four final nodes P1 chooses R after (L,L), $8>1$; L after (L,R), $6>0$; L after (R,L), $6>2$; and L after (R,R), $3>1$. Here a pair lists P1's first move and then P2's move. P2 chooses L after L ($4>1$) and L after R ($5>4$). At the start P1 compares 8 with 6. The solution is: P1 plays L first, and R, L, L, L at the four final nodes in the order above; P2 plays L after either move. The path is L, L, R with payoffs $(8,4)$.
+
+\paragraph{P1 forgets its own first action.} The root is separate. The nodes after (L,L) and (R,L) form one information set, and those after (L,R) and (R,R) form another. At a later node P1 knows that this is its final move and knows what P2 played, but not what P1 chose first. P1 needs one choice for each set, so the two nodes in a set cannot be solved separately.
+
+\paragraph{P1 forgets the stage.} The root and all four later P1 nodes form one information set. When asked to move, P1 does not know whether this is the first or the final move: it sees no clock or counter, none of its earlier choices and not P2's action. A pure strategy is therefore one action used at every P1 node, and a behavioural strategy uses one probability at every visit. P2 still observes P1's first action.
+
+\subsection{Mixed and behavioural strategies}
+Fix P2 to L after either first move. P1's payoffs for its two actions in order are LL: 1, LR: 8, RL: 6 and RR: 2.
+
+\begin{table}[ht]
+\centering
+\small
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+P1's randomisation & LL & LR & RL & RR & Expected payoff\\
+ & (pays 1) & (pays 8) & (pays 6) & (pays 2) & to P1\\
+\midrule
+Mixed: draw ``always L'' or ``always R'' & 0.50 & 0 & 0 & 0.50 & 1.50\\
+Forgotten stage: fresh 50--50 on each visit & 0.25 & 0.25 & 0.25 & 0.25 & 4.25\\
+Perfect recall: 50--50, then repeat that action & 0.50 & 0 & 0 & 0.50 & 1.50\\
+\bottomrule
+\end{tabular}
+\caption{Terminal probabilities. All terminals in which P2 plays R have probability zero.}
+\label{tab:mixed}
+\end{table}
+
+\noindent The mixed strategy draws a whole plan before play: $0.5(1)+0.5(2)=1.50$. Fresh draws can also produce LR and RL: $(1+8+6+2)/4=4.25$. With perfect recall, a behavioural strategy matches the lottery by randomising 50--50 at the first move and then repeating the remembered action with probability 1. All terminal probabilities then agree. The forgotten-stage player cannot do this: both visits are in the same information set, so the second draw cannot depend on the first, or even on whether there has been a first. The two kinds of randomisation are therefore not equivalent without perfect recall.
+
+%======================================================================
+\section{Repetition and private needs}
+
+\subsection{Finite repetition}
+The C/H game is played exactly three times, with actions observed after each round. In round 3 there is no future, so H is dominant for both players. Round 3 will then be $(H,H)$ whatever happens earlier, so choices in round 2 cannot affect it, and H is again dominant. The same applies to round 1. The unique subgame-perfect outcome is $(H,H)$ in all three rounds, worth 3 points to each player without discounting.
+
+\subsection{Infinite repetition}
+A discount factor $\delta\in[0,1)$ is the weight placed on a payoff one round later. The strategy is: start with C; keep C while every past outcome was CC; after any H, choose H forever. Against a player using it,
+\[
+V_{\text{cooperate}}=\sum_{t=0}^{\infty}4\delta^t=\frac{4}{1-\delta},
+\qquad
+V_{\text{deviate}}=6+\sum_{t=1}^{\infty}\delta^t=6+\frac{\delta}{1-\delta}.
+\]
+Cooperating is at least as good when
+\[
+\frac{4}{1-\delta}\ge 6+\frac{\delta}{1-\delta}
+\iff 4\ge 6(1-\delta)+\delta
+\iff 4\ge 6-5\delta
+\iff \delta\ge 0.4 .
+\]
+At $\delta=0.2$ cooperation is worth 5.00 and deviation 6.25, so deviating is better. At $\delta=0.5$ the values are 8 and 7, so cooperation can be sustained. \textbf{Punishment check:} once punishment has started, the other player plays H forever. In each round H pays 1 and C pays 0, and neither choice changes later play, so H remains a best response. The strategy pair is therefore subgame perfect when $\delta\ge0.4$. Our 60-day queue run is finite and does not test this infinite-horizon result.
+
+\subsection{Bayesian game}
+Each player is independently Urgent with probability 0.30 and Flexible with probability 0.70, and knows only its own type. With $F=1.5$, a player's own H payoff is reduced by 1.5, and a Flexible player then receives 1 extra point for its own H. We test the plan ``C if Urgent, H if Flexible''. Against an opponent using it, the opponent plays C with probability 0.30 and H with probability 0.70.
+
+\begin{table}[ht]
+\centering
+\begin{tabular}{@{}llll@{}}
+\toprule
+Own type & Action & Expected payoff & Best\\
+\midrule
+Urgent & C & $0.30(4)+0.70(0)=1.20$ & C\\
+Urgent & H & $0.30(4.5)+0.70(-0.5)=1.00$ & \\
+Flexible & C & $0.30(4)+0.70(0)=1.20$ & \\
+Flexible & H & $0.30(5.5)+0.70(0.5)=2.00$ & H\\
+\bottomrule
+\end{tabular}
+\caption{Expected payoffs of each type against the proposed plan.}
+\label{tab:bayes}
+\end{table}
+
+\noindent Urgent players prefer C by 0.20 and Flexible players prefer H by 0.80. The game is symmetric, so this holds for both players. No type of either player gains by changing alone: the plan is a Bayesian Nash equilibrium.
+
+%======================================================================
+\section{Evolutionary dynamics}
+
+All members of the population now have the same baseline payoffs, without the private-type bonus. If a share $x$ plays C, random matching gives $f_C=4x$ and $f_H=(6-F)x+(1-F)(1-x)$. The supplied update is
+\[
+x_{t+1}=x_t+0.05\,x_t(1-x_t)(f_C-f_H),\qquad x_0=0.5 .
+\]
+\textbf{First step, $F=0$:} $f_C=2$ and $f_H=3.5$, so $x_1=0.5+0.05(0.25)(-1.5)=0.48125$. The code reproduces this value.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.86\textwidth,height=6.2cm,xlabel={Update},ylabel={Share choosing C, $x$},
+  xmin=0,xmax=30,ymin=0,ymax=1,ymajorgrids,legend pos=north west,legend cell align=left]
+\addplot[thick,orange!80!black,mark=*,mark size=1.1pt] coordinates {
+(0,0.50000)(1,0.48125)(2,0.46276)(3,0.44458)(4,0.42674)(5,0.40929)(6,0.39225)(7,0.37566)
+(8,0.35953)(9,0.34387)(10,0.32871)(11,0.31405)(12,0.29990)(13,0.28625)(14,0.27311)(15,0.26048)
+(16,0.24834)(17,0.23669)(18,0.22551)(19,0.21481)(20,0.20457)(21,0.19477)(22,0.18540)(23,0.17645)
+(24,0.16790)(25,0.15974)(26,0.15196)(27,0.14453)(28,0.13746)(29,0.13072)(30,0.12429)};
+\addlegendentry{$F=0$}
+\addplot[thick,blue!75!black,mark=square*,mark size=1.1pt] coordinates {
+(0,0.50000)(1,0.50625)(2,0.51242)(3,0.51851)(4,0.52452)(5,0.53045)(6,0.53630)(7,0.54206)
+(8,0.54775)(9,0.55335)(10,0.55887)(11,0.56431)(12,0.56966)(13,0.57494)(14,0.58013)(15,0.58525)
+(16,0.59028)(17,0.59523)(18,0.60011)(19,0.60491)(20,0.60963)(21,0.61427)(22,0.61884)(23,0.62334)
+(24,0.62776)(25,0.63211)(26,0.63639)(27,0.64059)(28,0.64473)(29,0.64880)(30,0.65280)};
+\addlegendentry{$F=2$}
+\end{axis}
+\end{tikzpicture}
+\caption{Share choosing C over 30 updates, including the starting point.}
+\label{fig:evo}
+\end{figure}
+
+\noindent With $F=0$, $f_C-f_H=-(1+x)<0$, so C becomes less common, falling to 0.124 after 30 updates. With $F=2$, $f_C-f_H=1-x>0$ for $x<1$, so C becomes more common, reaching 0.653. Every computed share stays between 0 and 1. This is a path of the model over 30 updates; it does not by itself prove evolutionary stability or predict real drivers.
+
+%======================================================================
+\section{Findings}
+
+We compare P1 with P0 within each seed, then report the mean change and the range over five seeds. Waiting includes unserved drivers. Energy and idle slots are totals per 60-day run.
+
+\subsection{Overall results}
+\begin{table}[ht]
+\centering
+\small
+\begin{tabular}{@{}llrrrl@{}}
+\toprule
+Demand & Measure & P0 & P1 & Change & Range over seeds\\
+\midrule
+Low & Average waiting (slots) & 0.521 & 0.380 & $-0.141$ & $[-0.158,\,-0.124]$\\
+ & Fully served (\%; change in points) & 93.22 & 95.03 & $+1.81$ & $[+0.83,\,+2.64]$\\
+ & Energy (kWh) & 8476 & 8554 & $+78$ & $[+45,\,+99]$\\
+ & Idle slots & 558.8 & 283.0 & $-275.8$ & $[-281,\,-269]$\\
+ & Utility before penalties & 27.26 & 27.05 & $-0.20$ & $[-0.32,\,-0.11]$\\
+ & Utility after penalties & 27.26 & 26.27 & $-0.99$ & $[-1.19,\,-0.82]$\\
+\midrule
+Medium & Average waiting (slots) & 2.877 & 2.635 & $-0.241$ & $[-0.253,\,-0.224]$\\
+ & Fully served (\%; change in points) & 59.79 & 63.33 & $+3.54$ & $[+2.92,\,+4.31]$\\
+ & Energy (kWh) & 13013 & 13532 & $+518$ & $[+492,\,+537]$\\
+ & Idle slots & 680.6 & 417.0 & $-263.6$ & $[-281,\,-241]$\\
+ & Utility before penalties & 16.97 & 17.84 & $+0.88$ & $[+0.76,\,+0.96]$\\
+ & Utility after penalties & 16.97 & 17.26 & $+0.30$ & $[+0.21,\,+0.37]$\\
+\midrule
+High & Average waiting (slots) & 4.257 & 4.102 & $-0.155$ & $[-0.174,\,-0.133]$\\
+ & Fully served (\%; change in points) & 38.25 & 40.69 & $+2.44$ & $[+2.27,\,+2.73]$\\
+ & Energy (kWh) & 14561 & 15175 & $+614$ & $[+540,\,+654]$\\
+ & Idle slots & 615.4 & 393.0 & $-222.4$ & $[-236,\,-199]$\\
+ & Utility before penalties & 9.32 & 10.02 & $+0.70$ & $[+0.64,\,+0.76]$\\
+ & Utility after penalties & 9.32 & 9.66 & $+0.34$ & $[+0.28,\,+0.42]$\\
+\bottomrule
+\end{tabular}
+\caption{Main runs: five-seed means of each policy and of the matched change. Utility is the average per visit.}
+\label{tab:main}
+\end{table}
+
+\noindent P1 reduced waiting and idle time and raised completion and delivered energy in every matched run. The largest drop in waiting slots and the largest completion gain are at medium demand. Relative to P0, waiting fell by 27.1\% at low demand, 8.4\% at medium and 3.6\% at high demand. The large relative fall at low demand starts from only about half a slot. At high demand much of the queue remains: only 40.7\% of requests are fully served even under P1. Utility after penalties treats penalty points as lost to drivers; the model does not return or reuse them.
+
+\subsection{Urgent and Flexible drivers}
+\begin{table}[ht]
+\centering
+\small
+\begin{tabular}{@{}llccc@{}}
+\toprule
+Measure (P1$-$P0) & Type & Low & Medium & High\\
+\midrule
+Waiting (slots) & Urgent & $-0.154$ & $-0.240$ & $-0.152$\\
+ & & {\footnotesize$[-0.200,-0.110]$} & {\footnotesize$[-0.255,-0.219]$} & {\footnotesize$[-0.174,-0.134]$}\\
+ & Flexible & $-0.138$ & $-0.241$ & $-0.155$\\
+ & & {\footnotesize$[-0.155,-0.128]$} & {\footnotesize$[-0.252,-0.212]$} & {\footnotesize$[-0.174,-0.131]$}\\
+\midrule
+Fully served (points) & Urgent & $+1.96$ & $+3.54$ & $+2.32$\\
+ & & {\footnotesize$[+0.58,+3.64]$} & {\footnotesize$[+2.87,+5.00]$} & {\footnotesize$[+1.56,+3.36]$}\\
+ & Flexible & $+1.78$ & $+3.49$ & $+2.45$\\
+ & & {\footnotesize$[+0.89,+2.46]$} & {\footnotesize$[+2.70,+4.07]$} & {\footnotesize$[+1.93,+2.75]$}\\
+\midrule
+Utility before penalties & Urgent & $+0.36$ & $+1.62$ & $+1.18$\\
+ & & {\footnotesize$[-0.09,+0.61]$} & {\footnotesize$[+1.48,+1.73]$} & {\footnotesize$[+0.98,+1.41]$}\\
+ & Flexible & $-0.41$ & $+0.59$ & $+0.52$\\
+ & & {\footnotesize$[-0.60,-0.29]$} & {\footnotesize$[+0.51,+0.64]$} & {\footnotesize$[+0.45,+0.58]$}\\
+\midrule
+Utility after penalties & Urgent & $-0.66$ & $+0.94$ & $+0.75$\\
+ & & {\footnotesize$[-1.44,-0.11]$} & {\footnotesize$[+0.55,+1.14]$} & {\footnotesize$[+0.36,+0.94]$}\\
+ & Flexible & $-1.13$ & $+0.03$ & $+0.17$\\
+ & & {\footnotesize$[-1.30,-0.96]$} & {\footnotesize$[-0.07,+0.15]$} & {\footnotesize$[+0.03,+0.26]$}\\
+\bottomrule
+\end{tabular}
+\caption{Results by driver type: mean matched change and range over five seeds. By-type completion is calculated from the saved visit files.}
+\label{tab:type}
+\end{table}
+
+\noindent Waiting and completion improve by similar amounts for both types, but utility does not.
+\begin{itemize}
+  \item \textbf{Low demand:} both types lose after penalties. For Urgent drivers, the average gain before penalties ($+0.36$) is smaller than the penalties. Flexible drivers are lower even before penalties, so lost idle benefit outweighs their service gain, and penalties add to the loss.
+  \item \textbf{Medium demand:} Urgent drivers gain in all five seeds. They value energy more and lose more from waiting. The Flexible change is near zero and its sign differs between seeds, so we do not call it a gain or a loss.
+  \item \textbf{High demand:} both types gain in all five seeds, Urgent drivers by more on average. The Flexible gain is small.
+\end{itemize}
+
+\subsection{Which behaviour changed?}
+Table~\ref{tab:byrule} separates the drivers by rule. These figures pool all visits across the five seeds and are a diagnostic of the main comparison.
+
+\begin{table}[ht]
+\centering
+\small
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+ & \multicolumn{3}{c}{Change in idle slots per run} & \multicolumn{3}{c}{Change in utility after penalties}\\
+\cmidrule(lr){2-4}\cmidrule(l){5-7}
+Rule & Low & Medium & High & Low & Medium & High\\
+\midrule
+Release & $0$ & $0$ & $0$ & $+0.49$ & $+1.38$ & $+0.86$\\
+Hold & $+6.6$ & $+26.6$ & $+22.0$ & $-2.54$ & $-0.51$ & $-0.01$\\
+Reciprocal & $-3.8$ & $-0.2$ & $+9.0$ & $+0.27$ & $+0.45$ & $+0.51$\\
+Fee aware & $-278.6$ & $-290.0$ & $-253.4$ & $-2.05$ & $-0.13$ & $0.00$\\
+\bottomrule
+\end{tabular}
+\caption{Effect of P1 by driver rule.}
+\label{tab:byrule}
+\end{table}
+
+\noindent The net fall in idle time comes from \textbf{Fee aware} drivers, who stop holding under P1. Hold drivers do not respond; their total idle time even rises slightly under P1. Drivers who use Release never pay and gain at every demand level. At low demand, waiting is already short, so Hold drivers mainly pay the fee and Fee aware drivers give up idle benefit for little service gain. This is where the fee does not help utility, even though it still reduces waiting.
+
+\subsection{Limit check: every driver holds}
+With all drivers fixed to Hold, P1 changed waiting, completion, energy, idle slots and utility before penalties by exactly zero in all five seeds. Utility after penalties fell by 1.45 points per visit (range $-1.49$ to $-1.43$): 1.50 for Urgent drivers (range $-1.55$ to $-1.43$) and 1.44 for Flexible drivers (range $-1.48$ to $-1.38$). A fee cannot change behaviour that is programmed not to respond; here it only adds a cost.
+
+%======================================================================
+\section{Limits and conclusion}
+
+\begin{itemize}
+  \item All requests, types and weights are synthetic and are not fitted to real charging data. Five seeds show some variation but do not prove an effect at a real site. The ranges are minimum and maximum values, not confidence intervals.
+  \item Each charger delivers a constant 3\,kWh per slot until the request is met. Drivers do not leave early, cancel or fail to appear, and departures are known to the rules through the legal hold limit.
+  \item The four rules are fixed programs. Fee aware considers only the direct idle benefit and fee, not its effect on future queues, and we do not solve for an equilibrium of the queue. Results depend on the mix of rules, which we set at ten drivers each.
+  \item Only one site, one queue order and fees of 0 and 2 are tested in the queue. The study cannot say which fee is best.
+  \item The C/H games and the queue share ideas but use different payoffs. The repeated, Bayesian and evolutionary results do not carry over to the queue by themselves.
+  \item Memory loss is studied only in the written trees; we did not calculate equilibria for those versions.
+\end{itemize}
+
+\noindent\textbf{Does an idle penalty reduce waiting?} In this model, yes: waiting fell at all three demand levels in every seed, although much waiting remained at high demand. \textbf{How does it affect different drivers?} At low demand both types lost utility, Flexible drivers more on average. At medium demand Urgent drivers gained while Flexible drivers were close to unchanged. At high demand both gained, Urgent drivers more on average. The effect also depends strongly on behaviour: the fee changed idle time through drivers who respond to it, and did nothing to waiting when everyone was fixed to Hold. A fee that applies only when drivers are waiting may avoid some low-demand losses, but we did not test it.
+
+%======================================================================
+\clearpage
+\begin{thebibliography}{9}
+\bibitem{ea} Electrify America. Idle fees, charging FAQ. \url{https://www.electrifyamerica.com}.
+\bibitem{slb} Y. Shoham and K. Leyton-Brown. \emph{Multiagent Systems: Algorithmic, Game-Theoretic, and Logical Foundations}. Cambridge University Press, 2009.
+\bibitem{acn} Z. J. Lee, T. Li and S. H. Low. ACN-Data: Analysis and applications of an open EV charging dataset. \emph{Proceedings of ACM e-Energy}, 2019.
+\bibitem{xu} G. Xu, J. Chen, D. Z. Yu and Y. Liu. Evolutionary game analysis of electric vehicle distribution entities with shared charging facilities. \emph{Mathematics}, 12(21):3413, 2024. \url{https://doi.org/10.3390/math12213413}.
+\end{thebibliography}
+
+\noindent\textbf{Supplied course material.} We used the course's synthetic starter archive, including its data generator \texttt{generate\_data.py}, benchmark game tables and mini case.
+
+%======================================================================
+\appendix
+\section{Diagrams and reproduction}
+\label{app:trees}
+
+\subsection{The C/H game in extensive form}
+\begin{center}
+\begin{tikzpicture}
+  \node[dec] (r) at (0,0) {}; \node[who,above] at (r) {P1};
+  \node[dec] (c) at (-3,-1.2) {}; \node[who,left] at (c) {P2};
+  \node[dec] (h) at (3,-1.2) {}; \node[who,right] at (h) {P2};
+  \coordinate (cc) at (-4.4,-2.6); \coordinate (ch) at (-1.6,-2.6);
+  \coordinate (hc) at (1.6,-2.6);  \coordinate (hh) at (4.4,-2.6);
+  \draw (r) -- node[mv,above left]{C} (c);
+  \draw[best] (r) -- node[mv,above right]{H} (h);
+  \draw (c) -- node[mv,left]{C} (cc);
+  \draw[best] (c) -- node[mv,right]{H} (ch);
+  \draw (h) -- node[mv,left]{C} (hc);
+  \draw[best] (h) -- node[mv,right]{H} (hh);
+  \node[leaf] at (cc) {(4,4)}; \node[leaf] at (ch) {(0,6)};
+  \node[leaf] at (hc) {(6,0)}; \node[leaf] at (hh) {(1,1)};
+\end{tikzpicture}
+
+\small Perfect information. Thick branches are the backward-induction strategies.
+
+\bigskip
+\begin{tikzpicture}
+  \node[dec] (r) at (0,0) {}; \node[who,above] at (r) {P1};
+  \node[dec] (c) at (-3,-1.2) {}; \node[dec] (h) at (3,-1.2) {};
+  \draw[info] (c) -- node[who,below]{P2's information set} (h);
+  \draw (r) -- node[mv,above left]{C} (c);
+  \draw (r) -- node[mv,above right]{H} (h);
+  \foreach \n/\x/\lp/\rp in {c/-3/{(4,4)}/{(0,6)}, h/3/{(6,0)}/{(1,1)}} {
+    \draw (\n) -- node[mv,left]{C} (\x-1.4,-2.6) node[leaf]{\lp};
+    \draw (\n) -- node[mv,right]{H} (\x+1.4,-2.6) node[leaf]{\rp};
+  }
+\end{tikzpicture}
+
+\small Imperfect information with perfect recall: P1's move is hidden.
+\end{center}
+
+\subsection{Memory trees}
+\begin{center}
+\begin{tikzpicture}[scale=0.98]
+  \bookingtree
+  \draw[best] (r) -- (L);
+  \draw[best] (L) -- (a);
+  \draw[best] (R) -- (c);
+  \draw[best] (a) -- (ar);
+  \draw[best] (b) -- (bl);
+  \draw[best] (c) -- (cl);
+  \draw[best] (d) -- (dl);
+\end{tikzpicture}
+
+\small (1) Full information. Thick branches are the backward-induction strategies.
+
+\bigskip
+\begin{tikzpicture}[scale=0.98]
+  \bookingtree
+  \draw[info,blue!75!black] (a) .. controls (2.4,-1.75) and (6.6,-1.75) .. (c);
+  \draw[info,orange!85!black] (b) .. controls (6.0,-3.75) and (10.2,-3.75) .. (d);
+  \node[mv,blue!75!black] at (4.5,-1.75) {$I_1$};
+  \node[mv,orange!85!black] at (8.1,-3.75) {$I_2$};
+\end{tikzpicture}
+
+\small (2) Forget own first action: $I_1$ joins (L,L) and (R,L); $I_2$ joins (L,R) and (R,R).
+
+\bigskip
+\begin{tikzpicture}[scale=0.98]
+  \bookingtree
+  \draw[info,blue!75!black] (a) -- (b) -- (c) -- (d);
+  \draw[info,blue!75!black,rounded corners=8pt] (a) -- (-0.7,-2.7) -- (-0.7,0) -- (r);
+  \node[mv,blue!75!black,right] at (-0.6,-0.5) {one information set $I$ for P1};
+\end{tikzpicture}
+
+\small (3) Forget the stage: the root and all four later P1 nodes are in one set.
+\end{center}
+
+\subsection{Reproducing the results}
+From the project folder:
+\begin{verbatim}
+pip install -r requirements.txt
+python run_mini_case.py      # mini-case check
+python run_theory.py         # written-game calculations
+python run_experiments.py    # 30 main runs and 10 limit-check runs
+pytest -q                    # automated tests
+python -m uvicorn app:app    # results screen at http://127.0.0.1:8000
+\end{verbatim}
+Inputs are in \texttt{data/data\_seed\_0} to \texttt{data\_seed\_4}. Results are saved in \texttt{outputs/}.
+
+\section{Handwritten working}
+The following eight pages are our manual working for the written games. Page numbers below refer to these handwritten pages. The typed report takes precedence in these places:
+\begin{itemize}
+  \item \textbf{Page 3:} when P1 forgets its first action, joined nodes make the information \emph{imperfect}, not perfect, and recall is also imperfect. P1 makes one choice for each information set. The separately marked choices and the Nash-equilibrium counts beside the tables are not part of our answer.
+  \item \textbf{Page 4:} Section~3 of the report explains what P1 knows when it forgets the stage.
+  \item \textbf{Page 6:} at $\delta=0.5$, the value of cooperation is $4/(1-0.5)=8$. In the derivation of the threshold, the lines following the first inequality are also inequalities, giving $\delta\ge0.4$.
+\end{itemize}
+
+% Upload handwritten-notes.pdf to the same folder as this .tex file.
+\includepdf[pages=-,scale=0.92,pagecommand={\thispagestyle{plain}}]{handwritten-notes.pdf}
+
+\end{document}

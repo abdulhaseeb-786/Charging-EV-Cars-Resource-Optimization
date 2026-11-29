@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { PolicyId, Scenario, Visit } from "./sim/types";
+import { staticRequest } from "./staticApi";
 
 export const SEED = 0;
 
@@ -53,6 +54,25 @@ interface State<T> {
   error: string | null;
 }
 
+/** True in the static build (`npm run build:static`), which has no backend. */
+const STATIC = import.meta.env.VITE_STATIC_DATA === "1";
+
+function request<T>(url: string, signal: AbortSignal): Promise<T> {
+  if (STATIC) {
+    return staticRequest<T>(url).then((data) => {
+      if (signal.aborted) throw new DOMException("Superseded", "AbortError");
+      return data;
+    });
+  }
+  return fetch(url, { signal }).then(async (res) => {
+    if (!res.ok) {
+      const body = await res.json().catch(() => null);
+      throw new Error(typeof body?.detail === "string" ? body.detail : `Request failed (${res.status})`);
+    }
+    return res.json() as Promise<T>;
+  });
+}
+
 /** Fetches JSON. `data` is only returned once it matches the requested URL, unless `keepPrevious` is set. */
 export function useApi<T>(url: string | null, keepPrevious = false) {
   const [state, setState] = useState<State<T>>({ url: null, data: null, error: null });
@@ -60,19 +80,14 @@ export function useApi<T>(url: string | null, keepPrevious = false) {
   useEffect(() => {
     if (!url) return;
     const controller = new AbortController();
-    fetch(url, { signal: controller.signal })
-      .then(async (res) => {
-        if (!res.ok) {
-          const body = await res.json().catch(() => null);
-          throw new Error(typeof body?.detail === "string" ? body.detail : `Request failed (${res.status})`);
-        }
-        return res.json() as Promise<T>;
-      })
+    request<T>(url, controller.signal)
       .then((data) => setState({ url, data, error: null }))
       .catch((error: Error) => {
         if (error.name === "AbortError") return;
-        const message =
-          error instanceof TypeError ? "Can't reach the API. Start it with: python -m uvicorn app:app" : error.message;
+        const unreachable = STATIC
+          ? "Couldn't load the saved results. Check your connection and reload."
+          : "Can't reach the API. Start it with: python -m uvicorn app:app";
+        const message = error instanceof TypeError ? unreachable : error.message;
         setState({ url, data: null, error: message });
       });
     return () => controller.abort();
