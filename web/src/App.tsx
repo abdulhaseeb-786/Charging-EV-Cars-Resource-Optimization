@@ -2,6 +2,7 @@ import { MotionConfig, motion } from "motion/react";
 import { useEffect } from "react";
 import { Link, NavLink, Route, Routes, useLocation } from "react-router-dom";
 import { SiteFooter } from "./components/SiteFooter";
+import { Games } from "./pages/Games";
 import { Landing } from "./pages/Landing";
 import { Scenarios } from "./pages/Scenarios";
 import { Sessions } from "./pages/Sessions";
@@ -9,6 +10,7 @@ import { Simulation } from "./pages/Simulation";
 
 const LINKS = [
   { to: "/", label: "Overview" },
+  { to: "/games", label: "Games & scenarios" },
   { to: "/simulation", label: "Simulation" },
   { to: "/scenarios", label: "Scenarios" },
   { to: "/sessions", label: "Sessions" },
@@ -36,6 +38,7 @@ export function App() {
           {overview ? (
             <>
               <a href="#project">Project</a>
+              <Link to="/games">Games</Link>
               <Link to="/scenarios">Results</Link>
               <a href="#team">Team</a>
             </>
@@ -61,6 +64,7 @@ export function App() {
       <motion.main key={pathname} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.3 }}>
         <Routes>
           <Route path="/" element={<Landing />} />
+          <Route path="/games" element={<Games />} />
           <Route path="/simulation" element={<Simulation />} />
           <Route path="/scenarios" element={<Scenarios />} />
           <Route path="/sessions" element={<Sessions />} />

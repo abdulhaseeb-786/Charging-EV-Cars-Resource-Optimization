@@ -213,6 +213,7 @@ export const CHECKPOINT_LIST: Checkpoint[] = [
     title: "The game behind it",
     text: "We model the choice before we simulate it.",
     visual: <Theory />,
+    link: <Link to="/games">Step through every game</Link>,
   },
   {
     title: "Playing it out",

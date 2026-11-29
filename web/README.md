@@ -36,5 +36,6 @@ Vitest fails to find any tests.
 | `src/sim/engine.ts` | Stall and waiting-spot assignment, events, decision explanations |
 | `src/sim/geometry.ts` | Lot dimensions and driving routes |
 | `src/components/carLayer.ts` | Car animation |
-| `src/pages/` | Overview, Simulation, Scenarios, Sessions |
+| `src/pages/` | Overview, Games, Simulation, Scenarios, Sessions |
+| `src/games/` | The worked games: solvers (tested against the notes), trees, matrices, charts |
 | `src/landing/` | The Overview road: layout, canvas drawing, checkpoints, smooth scroll |

@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 const LINKS = (
   <>
     <Link to="/">Overview</Link>
+    <Link to="/games">Games &amp; scenarios</Link>
     <Link to="/simulation">Simulation</Link>
     <Link to="/scenarios">Scenarios</Link>
     <Link to="/sessions">Sessions</Link>
