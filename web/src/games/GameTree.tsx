@@ -1,4 +1,5 @@
 import { motion } from "motion/react";
+import { useEffect, useRef } from "react";
 import { walk, type Pair, type TreeNode, fmt } from "./solvers";
 
 export type EdgeState = "pick" | "look" | "cut" | "off";
@@ -43,6 +44,13 @@ export function layoutTree(tree: TreeNode) {
 export function GameTree({ tree, label, edges = {}, active = [], values = {}, infoSets = [], leafNotes, play }: Props) {
   const { nodes, at, width, height } = layoutTree(tree);
 
+  // On narrow screens the tree scrolls sideways; start with the opening node in the middle.
+  const scroller = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const box = scroller.current;
+    if (box) box.scrollLeft = (box.scrollWidth - box.clientWidth) / 2;
+  }, [tree]);
+
   // Two pairs that interleave along one row are drawn as arcs, one over and one under.
   const interleaved = infoSets.length === 2 && infoSets.every((ids) => ids.length === 2);
 
@@ -64,7 +72,7 @@ export function GameTree({ tree, label, edges = {}, active = [], values = {}, in
   };
 
   return (
-    <div className="tree-scroll">
+    <div className="tree-scroll" ref={scroller}>
       <svg className="tree" viewBox={`0 0 ${width} ${height}`} style={{ minWidth: width * 0.68, maxWidth: width * 1.12 }} role="img" aria-label={label}>
         {infoSets.map((ids, i) => (
           <motion.g key={ids.join("|")} className={`info set-${i}${interleaved ? " arc" : ""}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: i * 0.15 }}>
